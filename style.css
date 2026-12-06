@@ -1,0 +1,57 @@
+:root {
+  color-scheme: dark;
+  background: #111917;
+  color: #f3ead9;
+  font-family: system-ui, "PingFang SC", sans-serif;
+  --muted: #c2c9bb;
+  --accent: #e4bf8c;
+  --border: #3b4b43;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+a { color: inherit; }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 0.35rem; }
+p { line-height: 1.8; }
+h1, h2 { font-family: Georgia, "Songti SC", "Noto Serif CJK SC", serif; font-weight: 500; }
+
+.gallery { width: min(100% - 2.5rem, 75rem); margin: auto; padding: clamp(3.5rem, 9vw, 8rem) 0; }
+.gallery-header { margin-bottom: clamp(2.25rem, 6vw, 4rem); }
+.gallery-header h1 { margin: 0.35rem 0 0; font-size: clamp(2.75rem, 7vw, 6rem); }
+.gallery-header p { margin: 1rem 0 0; color: var(--muted); }
+.subtitle { color: var(--accent); font: 0.95rem Georgia, serif; letter-spacing: 0.045em; }
+
+.works {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+  gap: 2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.work-link { display: block; text-decoration: none; }
+.art { position: relative; overflow: hidden; background: #1d302e; }
+.art canvas { display: block; width: 100% !important; height: 100% !important; }
+.thumbnail { aspect-ratio: 7 / 5; border: 1px solid var(--border); }
+.art-status { margin: 0; padding: 1rem; color: var(--muted); }
+.work-caption { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-top: 1rem; }
+.work-caption h2 { margin: 0 0 0.3rem; font-size: 1.45rem; }
+.view-label { color: var(--muted); font-size: 0.85rem; white-space: nowrap; }
+.work-link:hover .view-label { color: var(--accent); text-decoration: underline; text-underline-offset: 0.3rem; }
+
+.detail { display: grid; grid-template-columns: minmax(0, 1fr) clamp(17rem, 26vw, 25rem); min-height: 100svh; }
+.stage { min-height: 100svh; }
+.stage canvas { position: absolute; inset: 0; object-fit: cover; }
+.notes { padding: clamp(1.5rem, 4vw, 3rem); border-left: 1px solid var(--border); }
+.notes header { margin-top: clamp(3rem, 12vh, 8rem); }
+.notes h1 { margin: 0.35rem 0 1.6rem; font-size: clamp(2.25rem, 4vw, 3.5rem); }
+.notes p { color: var(--muted); }
+.back { color: var(--accent); text-underline-offset: 0.35rem; font-size: 0.9rem; }
+
+@media (max-width: 45rem) {
+  .detail { grid-template-columns: minmax(0, 1fr); }
+  .stage { min-height: 60svh; }
+  .notes { border-top: 1px solid var(--border); border-left: 0; }
+  .notes header { margin-top: 2rem; }
+}
