@@ -1,32 +1,23 @@
 function tideLines(p, host) {
+  const sceneWidth = 1120;
+  const sceneHeight = 800;
   const width = Number(host.dataset.size);
-  const height = Math.round(width * 5 / 7);
+  const height = Math.round(width * sceneHeight / sceneWidth);
   const status = host.querySelector('.art-status');
+  const radius = 155;
+  const segments = [];
+  let grain;
+  let pointer;
 
-  p.setup = () => {
-    p.pixelDensity(1);
-    const canvas = p.createCanvas(width, height);
-    canvas.elt.setAttribute('role', 'img');
-    canvas.elt.setAttribute('aria-label', '青灰与沙金色的弧线在深青色背景上层层铺开');
-    p.noLoop();
-  };
-
-  p.draw = () => {
-    p.randomSeed(104);
-    p.noiseSeed(104);
-    p.background('#172723');
-    p.push();
-    p.scale(width / 1120);
-
+  function prepareLines() {
     const sea = p.color('#507975');
     const sand = p.color('#F1CC91');
     const mid = p.color('#A9BD9C');
 
     for (let row = -18; row < 131; row++) {
       const shore = row * 7.4;
-      let drawing = false;
-      p.noFill();
-      p.strokeWeight(p.random(0.55, 1.9));
+      const weight = p.random(0.55, 1.9);
+      let segment = null;
 
       for (let x = -24; x <= 1144; x += 4) {
         const swell = p.noise(x * 0.0025, row * 0.022);
@@ -36,35 +27,117 @@ function tideLines(p, host) {
         const edge = p.noise(18 + x * 0.012, row * 0.19);
 
         if (edge < 0.27) {
-          if (drawing) p.endShape();
-          drawing = false;
+          segment = null;
           continue;
         }
 
-        if (!drawing) {
+        if (!segment) {
           const warm = p.constrain((row - 16) / 113 + (swell - 0.5) * 0.42, 0, 1);
           const ink = warm < 0.52 ? p.lerpColor(sea, mid, warm / 0.52) : p.lerpColor(mid, sand, (warm - 0.52) / 0.48);
           ink.setAlpha(p.random(68, 214));
-          p.stroke(ink);
-          p.beginShape();
-          drawing = true;
+          const path = new Path2D();
+          path.moveTo(x, y);
+          segment = { path, ink: ink.toString(), weight, firstX: x, minY: y, maxY: y, heights: [] };
+          segments.push(segment);
+        } else {
+          segment.path.lineTo(x, y);
         }
-        p.vertex(x, y);
+
+        segment.heights.push(y);
+        segment.minY = Math.min(segment.minY, y);
+        segment.maxY = Math.max(segment.maxY, y);
       }
+    }
+  }
 
-      if (drawing) p.endShape();
+  function prepareGrain() {
+    grain = p.createGraphics(width, height);
+    grain.pixelDensity(1);
+    grain.scale(width / sceneWidth);
+    grain.strokeWeight(1);
+    for (let dot = 0; dot < 9500; dot++) {
+      const x = p.random(sceneWidth);
+      const y = p.random(sceneHeight);
+      grain.stroke(226, 213, 171, p.random(4, 24));
+      grain.point(x, y);
+    }
+  }
+
+  function moveWave(event) {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const scale = Math.max(bounds.width / width, bounds.height / height);
+    // The full-screen artwork uses centered object-fit: cover.
+    const x = (event.clientX - bounds.left - (bounds.width - width * scale) / 2) / scale;
+    const y = (event.clientY - bounds.top - (bounds.height - height * scale) / 2) / scale;
+    pointer = { x: x * sceneWidth / width, y: y * sceneWidth / width, lastMove: performance.now() };
+    if (!p.isLooping()) p.loop();
+  }
+
+  function drawWaveSegment(context, segment, time, intensity) {
+    const lastX = segment.firstX + (segment.heights.length - 1) * 4;
+    if (intensity === 0 || lastX < pointer.x - radius || segment.firstX > pointer.x + radius
+      || segment.maxY < pointer.y - radius || segment.minY > pointer.y + radius) {
+      context.stroke(segment.path);
+      return;
     }
 
-    p.strokeWeight(1);
-    for (let grain = 0; grain < 9500; grain++) {
-      const x = p.random(1120);
-      const y = p.random(800);
-      p.stroke(226, 213, 171, p.random(4, 24));
-      p.point(x, y);
-    }
+    context.beginPath();
+    segment.heights.forEach((y, index) => {
+      const x = segment.firstX + index * 4;
+      const dx = x - pointer.x;
+      const dy = y - pointer.y;
+      const squaredDistance = dx * dx + dy * dy;
+      let offset = 0;
+      if (squaredDistance < radius * radius) {
+        const distance = Math.sqrt(squaredDistance);
+        const falloff = (1 - distance / radius) ** 2;
+        offset = Math.sin(distance * 0.072 - time * 0.014) * 22 * intensity * falloff;
+      }
+      if (index === 0) context.moveTo(x, y + offset);
+      else context.lineTo(x, y + offset);
+    });
+    context.stroke();
+  }
 
+  p.setup = () => {
+    p.pixelDensity(1);
+    const canvas = p.createCanvas(width, height).elt;
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', '青灰与沙金色的弧线在深青色背景上层层铺开');
+    p.noLoop();
+    p.randomSeed(104);
+    p.noiseSeed(104);
+    prepareLines();
+    prepareGrain();
+
+    if (host.classList.contains('stage') && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      canvas.addEventListener('pointermove', moveWave);
+      canvas.addEventListener('pointerleave', () => {
+        if (pointer) pointer.lastMove = Math.min(pointer.lastMove, performance.now() - 90);
+      });
+    }
+  };
+
+  p.draw = () => {
+    const time = performance.now();
+    const intensity = pointer ? Math.max(0, 1 - Math.max(0, time - pointer.lastMove - 90) / 560) ** 2 : 0;
+    p.background('#172723');
+    p.push();
+    p.scale(width / sceneWidth);
+    const context = p.drawingContext;
+    context.lineCap = 'round';
+    for (const segment of segments) {
+      context.strokeStyle = segment.ink;
+      context.lineWidth = segment.weight;
+      drawWaveSegment(context, segment, time, intensity);
+    }
     p.pop();
+    p.image(grain, 0, 0);
     status.hidden = true;
+    if (intensity === 0) {
+      pointer = null;
+      p.noLoop();
+    }
   };
 }
 
