@@ -4,10 +4,12 @@ function tideLines(p, host) {
   const width = Number(host.dataset.size);
   const height = Math.round(width * sceneHeight / sceneWidth);
   const status = host.querySelector('.art-status');
-  const radius = 155;
+  const radius = 190;
   const segments = [];
   let grain;
+  let canvas;
   let pointer;
+  let animationFrame = null;
 
   function prepareLines() {
     const sea = p.color('#507975');
@@ -64,13 +66,20 @@ function tideLines(p, host) {
   }
 
   function moveWave(event) {
-    const bounds = event.currentTarget.getBoundingClientRect();
+    const bounds = canvas.getBoundingClientRect();
     const scale = Math.max(bounds.width / width, bounds.height / height);
+    if (!scale) return;
     // The full-screen artwork uses centered object-fit: cover.
     const x = (event.clientX - bounds.left - (bounds.width - width * scale) / 2) / scale;
     const y = (event.clientY - bounds.top - (bounds.height - height * scale) / 2) / scale;
     pointer = { x: x * sceneWidth / width, y: y * sceneWidth / width, lastMove: performance.now() };
-    if (!p.isLooping()) p.loop();
+    if (animationFrame === null) animationFrame = window.requestAnimationFrame(animateWave);
+  }
+
+  function animateWave() {
+    animationFrame = null;
+    p.redraw();
+    if (pointer) animationFrame = window.requestAnimationFrame(animateWave);
   }
 
   function drawWaveSegment(context, segment, time, intensity) {
@@ -90,8 +99,8 @@ function tideLines(p, host) {
       let offset = 0;
       if (squaredDistance < radius * radius) {
         const distance = Math.sqrt(squaredDistance);
-        const falloff = (1 - distance / radius) ** 2;
-        offset = Math.sin(distance * 0.072 - time * 0.014) * 22 * intensity * falloff;
+        const falloff = 0.5 + 0.5 * Math.cos(Math.PI * distance / radius);
+        offset = Math.sin(distance * 0.06 - time * 0.012) * 28 * intensity * falloff;
       }
       if (index === 0) context.moveTo(x, y + offset);
       else context.lineTo(x, y + offset);
@@ -101,7 +110,7 @@ function tideLines(p, host) {
 
   p.setup = () => {
     p.pixelDensity(1);
-    const canvas = p.createCanvas(width, height).elt;
+    canvas = p.createCanvas(width, height).elt;
     canvas.setAttribute('role', 'img');
     canvas.setAttribute('aria-label', '青灰与沙金色的弧线在深青色背景上层层铺开');
     p.noLoop();
@@ -110,17 +119,18 @@ function tideLines(p, host) {
     prepareLines();
     prepareGrain();
 
-    if (host.classList.contains('stage') && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      canvas.addEventListener('pointermove', moveWave);
-      canvas.addEventListener('pointerleave', () => {
-        if (pointer) pointer.lastMove = Math.min(pointer.lastMove, performance.now() - 90);
+    if (host.classList.contains('stage')) {
+      host.addEventListener('mouseenter', moveWave);
+      host.addEventListener('mousemove', moveWave);
+      host.addEventListener('mouseleave', () => {
+        if (pointer) pointer.lastMove = Math.min(pointer.lastMove, performance.now() - 120);
       });
     }
   };
 
   p.draw = () => {
     const time = performance.now();
-    const intensity = pointer ? Math.max(0, 1 - Math.max(0, time - pointer.lastMove - 90) / 560) ** 2 : 0;
+    const intensity = pointer ? Math.max(0, 1 - Math.max(0, time - pointer.lastMove - 120) / 700) ** 2 : 0;
     p.background('#172723');
     p.push();
     p.scale(width / sceneWidth);
@@ -134,10 +144,7 @@ function tideLines(p, host) {
     p.pop();
     p.image(grain, 0, 0);
     status.hidden = true;
-    if (intensity === 0) {
-      pointer = null;
-      p.noLoop();
-    }
+    if (intensity === 0) pointer = null;
   };
 }
 
